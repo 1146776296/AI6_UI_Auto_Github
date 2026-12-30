@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.tools/
+
+# Runtime output
+logs/*.log
+reports/allure-results/
+reports/allure-report/
+reports/artifacts/
+
+# Local configuration and login state (may contain cookies or tokens)
+.env
+testdata/auth/*.json
