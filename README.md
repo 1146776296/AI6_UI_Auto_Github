@@ -2,7 +2,7 @@
 
 基于 Python、Playwright 和 Pytest 的 Web UI 自动化测试骨架，采用 POM 页面对象模型，集成 Allure 测试报告与 Loguru 日志。
 
-当前交付包含框架能力和两个业务用例：**TC001 用户登录**、**Cart001 购物车**（SauceDemo）。`testcases/test_framework_smoke.py` 和 `pages/smoke_page.py` 仍是验证框架链路的自检示例，不是业务测试。可复用的登录态保存流程和更多业务用例尚未实现。
+当前交付包含框架能力和三个业务用例：**TC001 用户登录**、**Cart001 购物车**、**Order001 购物车（结算取消）**（SauceDemo）。`testcases/test_framework_smoke.py` 和 `pages/smoke_page.py` 仍是验证框架链路的自检示例，不是业务测试。可复用的登录态保存流程和更多业务用例尚未实现。
 
 ## 环境要求
 
@@ -10,7 +10,7 @@
 - Java 与 Allure Commandline：用于把 Allure 原始结果生成 HTML。只安装 `allure-pytest` 不会生成 HTML 报告。解压官方 Allure 发布包后，把其中的 `bin` 目录加入 `PATH`，并确认 `allure --version` 可执行。
 - Chromium 浏览器二进制：由 Playwright 单独安装，不等同于安装 `playwright` Python 包。
 - 默认使用有头模式，需要可用的桌面会话；无桌面的 CI 环境请设置 `HEADLESS=true`。
-- 运行 TC001、Cart001 需要能访问被测网站 `https://www.saucedemo.com/`；缺少网络时这些用例会失败，框架自检不受影响。
+- 运行 TC001、Cart001、Order001 需要能访问被测网站 `https://www.saucedemo.com/`；缺少网络时这些用例会失败，框架自检不受影响。
 
 本次实际验证环境为 Python 3.11.9、Pytest 9.2.0、Playwright 1.66.1、allure-pytest 2.17.0、Loguru 0.8.0、Allure CLI 2.46.2、Chromium 和 SauceDemo 在线站点。
 
@@ -46,7 +46,7 @@ allure --version
 python run.py
 ```
 
-运行结束后会打开一个有头 Chromium 窗口，执行框架自检、TC001 用户登录和 Cart001 购物车。框架自检不访问网络；两个业务用例会访问 `https://www.saucedemo.com/`。命令行最后会输出 Allure 报告路径。
+运行结束后会打开一个有头 Chromium 窗口，执行框架自检、TC001 用户登录、Cart001 购物车和 Order001 购物车结算取消。框架自检不访问网络；三个业务用例会访问 `https://www.saucedemo.com/`。命令行最后会输出 Allure 报告路径。
 
 **默认报告已使用 Allure 官方单文件模式，可以直接双击 `reports\allure-report\index.html` 查看，不需要启动服务。** 单文件模式通过 `allure generate --single-file` 生成，页面所需的数据、脚本和样式都嵌入在同一个 HTML 中。当前 Allure CLI 2.46.2 已验证支持该选项；旧版本若提示未知参数，请升级 Allure CLI。
 
@@ -84,6 +84,7 @@ python run.py --multi-file
 python run.py testcases/test_framework_smoke.py
 python run.py testcases/test_login.py
 python run.py testcases/test_cart.py
+python run.py testcases/test_order.py
 
 # 关键字或标记过滤
 python run.py -k smoke
@@ -92,6 +93,8 @@ python run.py -m login
 python run.py -k tc001
 python run.py -m cart
 python run.py -k cart001
+python run.py -m order
+python run.py -k order001
 
 # 执行全部用例，但只保留 Allure 原始结果，不生成 HTML
 python run.py --no-report
@@ -120,6 +123,7 @@ allure generate reports/allure-results -o reports/allure-report --single-file --
 | --- | --- | --- | --- | --- |
 | TC001 | 用户登录 | `testcases/test_login.py` | `login` | SauceDemo 有效账号登录，需要网络 |
 | Cart001 | 购物车 | `testcases/test_cart.py` | `cart` | 加购 Sauce Labs Backpack 并在购物车核对商品信息，需要网络 |
+| Order001 | 购物车 | `testcases/test_order.py` | `order` | 填写结算信息后在订单确认页取消，验证订单未提交，需要网络 |
 | 无 | 框架自检 | `testcases/test_framework_smoke.py` | `smoke` | 本地静态页面，不访问网络，不是业务用例 |
 
 TC001 对应步骤：
@@ -140,6 +144,18 @@ Cart001 对应步骤：
 4. 点击购物车图标进入 `/cart.html`，确认购物车页面标题为 `Your Cart`、购物车内只有 1 件商品，并核对商品名称为 `Sauce Labs Backpack`、单价为 `$29.99`、数量为 `1`。
 
 Cart001 的预期商品信息保存在 `testdata/cart_data.json`。用例复用 `LoginPage` 和 `InventoryPage`，并通过新增的 `CartPage` 断言购物车内容。测试数据统一由 `common.testdata.load_json` 读取。
+
+Order001 对应步骤：
+
+1. 打开 `https://www.saucedemo.com/`。
+2. 使用同一个标准演示账号登录。
+3. 将 `Sauce Labs Backpack` 加入购物车，确认徽标显示 `1`。
+4. 进入购物车，核对商品存在且只有 1 件。
+5. 点击 `Checkout` 进入 `/checkout-step-one.html`。
+6. 填写姓名和邮编后继续，进入 `/checkout-step-two.html` 的 `Checkout: Overview` 页面，确认订单中商品名称和单价正确。
+7. 在订单确认页点击 `Cancel`（不点击 `Finish`），确认页面返回 `/inventory.html`、未出现订单成功提示、购物车徽标仍为 `1`，再次进入购物车确认商品仍在。
+
+Order001 的测试商品和虚构结算信息保存在 `testdata/order_data.json`。用例复用 `LoginPage`、`InventoryPage`、`CartPage`，并通过 `CheckoutPage` 完成结算信息填写、订单确认和取消操作。
 
 ## 配置项
 
@@ -175,9 +191,9 @@ python run.py
 common/       浏览器生命周期、BasePage 公共动作、公共断言、截图、日志、路径和测试数据读取
 config/       环境变量读取与校验
 fixtures/     浏览器/上下文/页面 Fixture，以及页面对象工厂
-pages/        页面对象；每个真实页面一个文件（LoginPage、InventoryPage、CartPage、SmokePage）
-testcases/    测试用例，按业务模块组织（TC001 用户登录、Cart001 购物车、框架自检）
-testdata/     login_data.json、cart_data.json、本地自检页面和可选的登录态文件
+pages/        页面对象；每个真实页面一个文件（LoginPage、InventoryPage、CartPage、CheckoutPage、SmokePage）
+testcases/    测试用例，按业务模块组织（TC001 用户登录、Cart001 购物车、Order001 购物车、框架自检）
+testdata/     login_data.json、cart_data.json、order_data.json、本地自检页面和可选的登录态文件
 logs/         Loguru 日志文件
 reports/      Allure 原始结果、HTML 报告和截图
 conftest.py   注册 Fixture、初始化日志、记录测试结果和采集失败截图
@@ -192,7 +208,7 @@ run.py        执行测试并生成 Allure HTML 的统一入口
 - 失败截图在页面关闭前采集，并直接附加到失败用例的 Allure 结果。截图或附件失败只记录警告，不覆盖原始断言错误。
 - 测试准备或执行失败都会触发截图；没有活动页面（例如浏览器启动失败）时不会伪造截图。
 - 日志同时写入控制台和 `logs/run_<时间>_<进程号>.log`。日志文件使用 UTF-8，按大小轮转，保留 14 天。填写动作只记录定位器，不记录输入值。
-- Allure 的 `@allure.step` 装饰器会自动记录函数参数；包含密码等敏感参数的方法不要直接加带参数记录的步骤装饰器。TC001、Cart001 用无参数的 `with allure.step(...)` 组织步骤，页面对象只调用 `BasePage.fill`，避免密码进入报告参数。
+- Allure 的 `@allure.step` 装饰器会自动记录函数参数；包含密码等敏感参数的方法不要直接加带参数记录的步骤装饰器。TC001、Cart001、Order001 用无参数的 `with allure.step(...)` 组织步骤，页面对象只调用 `BasePage.fill`，避免密码进入报告参数。
 - 每个 Pytest 进程使用自己的日志文件。本期面向单进程顺序执行，不支持 pytest-xdist 并行。
 
 ## 扩展页面、Fixture 和测试
@@ -262,11 +278,11 @@ def test_example_page(example_page) -> None:
     assert_visible(example_page.heading)
 ```
 
-真实业务用例按模块放入 `testcases/`，使用已有页面对象；上面的示例仅说明写法。现有业务用例可参考 `testcases/test_login.py`（TC001）和 `testcases/test_cart.py`（Cart001）：前者使用 `LoginPage`、`InventoryPage` 完成登录，后者复用这两个页面对象并新增 `CartPage` 完成购物车校验。
+真实业务用例按模块放入 `testcases/`，使用已有页面对象；上面的示例仅说明写法。现有业务用例可参考 `testcases/test_login.py`（TC001）、`testcases/test_cart.py`（Cart001）和 `testcases/test_order.py`（Order001）：登录用例使用 `LoginPage`、`InventoryPage`，购物车用例新增 `CartPage`，订单取消用例继续复用这些页面对象并新增 `CheckoutPage`。
 
 ## 使用登录态
 
-登录态通过 Playwright 原生 `storage_state` 文件复用，不需要把真实系统的用户名、密码或 Token 写进框架。TC001、Cart001 中的 SauceDemo 演示账号是公开测试数据，不等同于登录态复用：
+登录态通过 Playwright 原生 `storage_state` 文件复用，不需要把真实系统的用户名、密码或 Token 写进框架。TC001、Cart001、Order001 中的 SauceDemo 演示账号是公开测试数据，不等同于登录态复用：
 
 ```powershell
 $env:AUTH_STORAGE_STATE = "testdata/auth/state.json"
@@ -283,7 +299,7 @@ def authenticated_example_page(authenticated_page_factory):
 
 普通测试使用匿名上下文，不要把 `AUTH_STORAGE_STATE` 配置成全局必需。只有请求了登录态 Fixture 的测试，才会在变量未设置、文件不存在、无法解析或不是 JSON 对象时在准备阶段明确失败；普通测试不受影响。
 
-框架只负责**加载**已有登录态，不包含自动获取、刷新或保存登录态的通用流程。TC001、Cart001 直接执行页面登录，不会生成供其他用例复用的状态文件；如需复用，可在登录 Fixture 中把上下文保存为状态文件：
+框架只负责**加载**已有登录态，不包含自动获取、刷新或保存登录态的通用流程。TC001、Cart001、Order001 直接执行页面登录，不会生成供其他用例复用的状态文件；如需复用，可在登录 Fixture 中把上下文保存为状态文件：
 
 ```python
 storage_path = project_root / "testdata" / "auth" / "state.json"

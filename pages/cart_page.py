@@ -26,6 +26,13 @@ class CartPage(BasePage):
     def cart_items(self) -> Locator:
         return self.page.locator('[data-test="inventory-item"]')
 
+    @property
+    def checkout_button(self) -> Locator:
+        return self.page.locator('[data-test="checkout"]')
+
+    def proceed_to_checkout(self) -> None:
+        self.click(self.checkout_button)
+
     def item(self, product_name: str) -> Locator:
         return self.cart_items.filter(has=self.page.get_by_text(product_name, exact=True))
 
